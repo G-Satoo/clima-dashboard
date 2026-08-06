@@ -1,0 +1,66 @@
+# ============================================================
+# Ambiente de desenvolvimento — Clima Dashboard
+#
+# Sobe dois contêineres:
+#   db      → o Postgres em si
+#   adminer → uma interface web para rodar SQL, em localhost:8080
+#
+# Comandos principais:
+#   docker compose up -d      sobe tudo em segundo plano
+#   docker compose ps         mostra o que está rodando
+#   docker compose logs -f db mostra os logs do banco
+#   docker compose down       desliga (os dados continuam salvos)
+# ============================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: clima-db
+    restart: unless-stopped
+
+    # Estas variáveis criam o usuário e o banco na primeira subida
+    environment:
+      POSTGRES_USER: clima
+      POSTGRES_PASSWORD: clima123
+      POSTGRES_DB: clima
+
+    # "porta do seu PC : porta dentro do contêiner"
+    # Se você já tiver um Postgres instalado ocupando a 5432,
+    # troque o lado esquerdo para 5433 e ajuste o .env.
+    ports:
+      - "5432:5432"
+
+    volumes:
+      # Guarda os dados fora do contêiner. Sem isso, tudo some
+      # quando você roda "docker compose down".
+      - dados-postgres:/var/lib/postgresql/data
+
+      # Tudo que está nesta pasta roda automaticamente na PRIMEIRA
+      # vez que o banco é criado. É assim que as tabelas nascem.
+      - ./api/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+    # Avisa quando o banco está realmente pronto para aceitar
+    # conexões. Levanta uns segundos depois do contêiner subir.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clima -d clima"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  adminer:
+    image: adminer:latest
+    container_name: clima-adminer
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dados-postgres:
+
+  
