@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Registro Climático</title>
+    <script>
+      // Aplica o tema ANTES do React montar. Sem isso a página
+      // nasce no tema claro (padrão do CSS) e só troca pro escuro
+      // depois que o JS do React roda — um flash branco visível
+      // toda vez que alguém com tema escuro salvo abre a página.
+      (function () {
+        var salvo = localStorage.getItem("tema");
+        var escuro = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var tema = salvo || (escuro ? "escuro" : "claro");
+        document.documentElement.setAttribute("data-tema", tema);
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;600;700&family=Public+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

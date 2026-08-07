@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "coletar": "node scripts/coletar.js"
+    "coletar": "node scripts/coletar.js",
+    "importar": "node scripts/importar-historico.js",
+    "test": "node --test tests/parametros.test.js tests/conversao.test.js tests/reamostragem.test.js tests/trava.test.js tests/coordenadas.test.js tests/agrupamento.test.js",
+    "test:integracao": "node --test --test-concurrency=1 tests/integracao/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

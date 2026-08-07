@@ -5,19 +5,9 @@
 
 import { Router } from "express";
 import { pool } from "../../db/pool.js";
+import { lerInteiro, lerIdOpcional } from "../util/parametros.js";
 
 const router = Router();
-
-/**
- * Lê o parâmetro ?dias= da URL com um valor padrão e limites.
- * Como as duas rotas precisam disso, vale uma função só.
- */
-function lerDias(valor, padrao = 30) {
-  const dias = parseInt(valor, 10);
-  if (isNaN(dias) || dias < 1) return padrao;
-  if (dias > 365) return 365;
-  return dias;
-}
 
 /**
  * GET /api/medicoes?cidade=1&dias=7
@@ -27,10 +17,10 @@ function lerDias(valor, padrao = 30) {
  */
 router.get("/", async (req, res, next) => {
   try {
-    const dias = lerDias(req.query.dias, 7);
-    const cidadeId = req.query.cidade ? parseInt(req.query.cidade, 10) : null;
+    const dias = lerInteiro(req.query.dias, { padrao: 7, maximo: 365 });
+    const { valor: cidadeId, valido } = lerIdOpcional(req.query.cidade);
 
-    if (req.query.cidade && isNaN(cidadeId)) {
+    if (!valido) {
       return res.status(400).json({ erro: "cidade precisa ser um número" });
     }
 
@@ -76,10 +66,10 @@ router.get("/", async (req, res, next) => {
  */
 router.get("/diario", async (req, res, next) => {
   try {
-    const dias = lerDias(req.query.dias, 30);
-    const cidadeId = req.query.cidade ? parseInt(req.query.cidade, 10) : null;
+    const dias = lerInteiro(req.query.dias, { padrao: 30, maximo: 365 });
+    const { valor: cidadeId, valido } = lerIdOpcional(req.query.cidade);
 
-    if (req.query.cidade && isNaN(cidadeId)) {
+    if (!valido) {
       return res.status(400).json({ erro: "cidade precisa ser um número" });
     }
 

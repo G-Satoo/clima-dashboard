@@ -3,18 +3,26 @@
 //
 // Rode com:  npm run dev
 // Abre em:   http://localhost:3001
+//
+// `app` é exportado separado do `.listen()` — os testes de
+// integração importam `app` e sobem um servidor efêmero numa
+// porta aleatória (app.listen(0)) contra o banco de teste, sem
+// disputar a porta 3001 nem depender do processo de dev.
 // ============================================================
 
 import express from "express";
 import cors from "cors";
 import "dotenv/config";
+import { fileURLToPath } from "node:url";
 
 import { pool } from "../db/pool.js";
 import rotasCidades from "./rotas/cidades.js";
 import rotasMedicoes from "./rotas/medicoes.js";
+import rotasColeta from "./rotas/coleta.js";
+import rotasImportacao from "./rotas/importacao.js";
+import { iniciarAgendador } from "./agendador.js";
 
-const app = express();
-const PORTA = process.env.PORT || 3001;
+export const app = express();
 
 // ----- Middlewares -----
 // Middleware é uma função que roda ANTES das rotas, em toda
@@ -48,6 +56,8 @@ app.get("/health", async (req, res) => {
 
 app.use("/api/cidades", rotasCidades);
 app.use("/api/medicoes", rotasMedicoes);
+app.use("/api/coletar", rotasColeta);
+app.use("/api", rotasImportacao);
 
 // Nenhuma rota bateu: 404
 app.use((req, res) => {
@@ -62,7 +72,19 @@ app.use((erro, req, res, next) => {
   res.status(500).json({ erro: "Erro interno do servidor" });
 });
 
-app.listen(PORTA, () => {
-  console.log(`\nAPI rodando em http://localhost:${PORTA}`);
-  console.log(`Teste: http://localhost:${PORTA}/health\n`);
-});
+// Só sobe o servidor de verdade (porta fixa, agendador rodando)
+// quando este arquivo é executado diretamente (node src/server.js).
+// Um teste que só quer importar `app` não deve abrir a porta 3001
+// nem disparar coleta automática contra a Open-Meteo.
+const executadoDiretamente = process.argv[1] === fileURLToPath(import.meta.url);
+
+if (executadoDiretamente) {
+  const PORTA = process.env.PORT || 3001;
+
+  app.listen(PORTA, () => {
+    console.log(`\nAPI rodando em http://localhost:${PORTA}`);
+    console.log(`Teste: http://localhost:${PORTA}/health\n`);
+  });
+
+  iniciarAgendador();
+}

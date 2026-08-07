@@ -1,13 +1,13 @@
 # ============================================================
-# Ambiente de desenvolvimento — Clima Dashboard
+# Ambiente de desenvolvimento - Clima Dashboard
 #
-# Sobe dois contêineres:
-#   db      → o Postgres em si
-#   adminer → uma interface web para rodar SQL, em localhost:8080
+# Sobe dois conteineres:
+#   db      -> o Postgres em si
+#   adminer -> uma interface web para rodar SQL, em localhost:8080
 #
 # Comandos principais:
 #   docker compose up -d      sobe tudo em segundo plano
-#   docker compose ps         mostra o que está rodando
+#   docker compose ps         mostra o que esta rodando
 #   docker compose logs -f db mostra os logs do banco
 #   docker compose down       desliga (os dados continuam salvos)
 # ============================================================
@@ -18,35 +18,77 @@ services:
     container_name: clima-db
     restart: unless-stopped
 
-    # Estas variáveis criam o usuário e o banco na primeira subida
+    # Estas variaveis so tem efeito na PRIMEIRA vez que o volume
+    # "dados-postgres" e criado. Se voce mudar usuario/senha aqui
+    # depois que o volume ja existe, o Postgres vai ignorar - e
+    # preciso apagar o volume (docker compose down -v) para recriar.
     environment:
       POSTGRES_USER: clima
       POSTGRES_PASSWORD: clima123
       POSTGRES_DB: clima
 
-    # "porta do seu PC : porta dentro do contêiner"
-    # Se você já tiver um Postgres instalado ocupando a 5432,
-    # troque o lado esquerdo para 5433 e ajuste o .env.
+    # "porta do seu PC : porta dentro do conteiner"
+    # Usamos 5433 no host porque ja existe um Postgres nativo do
+    # Windows ocupando a porta 5432 - usar 5432 aqui daria conflito
+    # de porta ao subir o conteiner. Se voce mudar este valor,
+    # ajuste tambem o DATABASE_URL no .env.
     ports:
-      - "5432:5432"
+      - "5433:5432"
 
     volumes:
-      # Guarda os dados fora do contêiner. Sem isso, tudo some
-      # quando você roda "docker compose down".
+      # Guarda os dados fora do conteiner. Sem isso, tudo some
+      # quando voce roda "docker compose down".
       - dados-postgres:/var/lib/postgresql/data
 
-      # Tudo que está nesta pasta roda automaticamente na PRIMEIRA
-      # vez que o banco é criado. É assim que as tabelas nascem.
+      # Tudo que esta nesta pasta roda automaticamente na PRIMEIRA
+      # vez que o banco e criado. E assim que as tabelas nascem.
       - ./api/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
 
-    # Avisa quando o banco está realmente pronto para aceitar
-    # conexões. Levanta uns segundos depois do contêiner subir.
+    # Avisa quando o banco esta realmente pronto para aceitar
+    # conexoes. Leva uns segundos depois do conteiner subir.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U clima -d clima"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 40s
+
+  # Banco para os testes de integracao (api/tests/integracao). Fica
+  # de fora do "docker compose up" do dia a dia por causa do profile
+  # "teste" - so sobe com:
+  #   docker compose --profile teste up -d db-teste
+  #
+  # Sem volume nomeado e com tmpfs no lugar dos dados: cada vez que
+  # o conteiner reinicia, o banco nasce vazio de novo. E de proposito
+  # - sao os PROPRIOS testes que aplicam schema.sql e as migracoes,
+  # isso tambem prova que elas rodam sem erro do zero. NAO monta
+  # schema.sql em docker-entrypoint-initdb.d por causa disso.
+  db-teste:
+    image: postgres:16-alpine
+    container_name: clima-db-teste
+    restart: "no"
+    profiles: ["teste"]
+
+    environment:
+      POSTGRES_USER: clima
+      POSTGRES_PASSWORD: clima123
+      POSTGRES_DB: clima_teste
+
+    # Porta 5434: a 5432 e do Postgres nativo do Windows, a 5433 e
+    # do banco de desenvolvimento (servico "db" acima) - precisa ser
+    # uma terceira porta para os dois poderem rodar ao mesmo tempo.
+    ports:
+      - "5434:5432"
+
+    tmpfs:
+      - /var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clima -d clima_teste"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   adminer:
     image: adminer:latest
@@ -62,5 +104,3 @@ services:
 
 volumes:
   dados-postgres:
-
-  
